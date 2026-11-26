@@ -26,6 +26,17 @@ const logger = require("../utils/logger");
 
 // ─── Format & Meta Helpers ──────────────────────────────────────────────────
 
+function escapeMd(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\*/g, '')
+    .replace(/_/g, ' ')
+    .replace(/`/g, "'")
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')');
+}
+
+
 function formatPhnomPenhTime(date = new Date()) {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Phnom_Penh",
@@ -202,10 +213,26 @@ if (!TELEGRAM_BOT_TOKEN) {
         const meta = await getOrderMeta(orderId);
 
         if (action === "tg_confirm") {
-          orderService.confirmOrder(orderId);
+          const confirmedOrder = orderService.confirmOrder(orderId);
           await bot.answerCallbackQuery(query.id, {
-            text: "✅ Order confirmed & stock decremented!",
+            text: "✅ Payment verified & order confirmed!",
           });
+
+          // Tell customer on Messenger that KHQR payment was verified
+          try {
+            const messengerService = require("./messenger.service");
+            if (confirmedOrder && confirmedOrder.psid) {
+              const payMsg =
+                confirmedOrder.payment_method === "KHQR"
+                  ? `✅ Payment received for order ${orderId}!\n\nYour Bakong / KHQR payment has been verified by the shop. We are preparing your order now.\n\nThank you for shopping with Jomrous Jewelry ✨`
+                  : `✅ Order ${orderId} confirmed!\n\nWe received your order and are preparing it now. Thank you! ✨`;
+              messengerService
+                .sendRawMessage(confirmedOrder.psid, { text: payMsg })
+                .catch(() => {});
+            }
+          } catch (msgErr) {
+            logger.warn("[Telegram] Could not notify customer after confirm:", msgErr.message);
+          }
 
           // Transition to CONFIRMED stage: show [🚚 Mark as Shipped] & [❌ Cancel & Restock]
           await bot
@@ -325,44 +352,51 @@ if (!TELEGRAM_BOT_TOKEN) {
             .catch(() => {});
         } else if (action === "tg_set_type") {
           const newType = (extra || "COD").toUpperCase();
-          const updatedOrder = orderService.updateDeliveryType(
-            orderId,
-            newType,
-          );
-          await bot.answerCallbackQuery(query.id, {
-            text: `🚚 Delivery type set to ${newType}!`,
-          });
+          try {
+            const updatedOrder = orderService.updateDeliveryType(
+              orderId,
+              newType,
+            );
+            await bot.answerCallbackQuery(query.id, {
+              text: `Delivery set to ${newType}`,
+            });
 
-          const delivery = getDeliveryDetails(updatedOrder.payment_method);
-          const orderItems = updatedOrder.items || [];
-          const itemLines = orderItems
-            .map(
-              (i) =>
-                `  • ${i.name} ×${i.quantity} @ $${Number(i.unit_price).toFixed(2)}`,
-            )
-            .join("\n");
-          const totalKHR = (
-            Number(updatedOrder.total_amount) * 4100
-          ).toLocaleString();
+            const delivery = getDeliveryDetails(updatedOrder.payment_method);
+            const orderItems = updatedOrder.items || [];
+            const itemLines = orderItems
+              .map(
+                (i) =>
+                  `  • ${escapeMd(i.name)} x${i.quantity} @ $${Number(i.unit_price).toFixed(2)}`,
+              )
+              .join("\n");
+            const totalKHR = (
+              Number(updatedOrder.total_amount) * 4100
+            ).toLocaleString();
 
-          await bot
-            .editMessageText(
-              `🛍️ *New Order — ${updatedOrder.id}*\n` +
-                `━━━━━━━━━━━━━━━━━━━\n` +
-                `🌐 *Facebook:* ${meta.fbDisplay}\n\n` +
-                `👤 *Customer:* ${updatedOrder.customer_name || "N/A"}\n` +
-                `📞 *Phone:* ${updatedOrder.phone || "N/A"}\n` +
-                `📍 *Address:* ${updatedOrder.address || "N/A"}\n` +
-                `💳 *Delivery & Payment:* ${delivery.label}\n` +
-                (updatedOrder.note ? `📝 *Note:* ${updatedOrder.note}\n` : "") +
-                `━━━━━━━━━━━━━━━━━━━\n` +
-                (itemLines ? `${itemLines}\n━━━━━━━━━━━━━━━━━━━\n` : "") +
-                `💰 *Total: $${Number(updatedOrder.total_amount).toFixed(2)}* (${totalKHR} ៛)\n` +
-                `${delivery.notice}`,
-              {
+            const bodyText =
+              `🛍️ New Order — ${updatedOrder.id}\n` +
+              `━━━━━━━━━━━━━━━━━━━\n` +
+              `🌐 Facebook: ${escapeMd(meta.fbDisplay)}\n\n` +
+              `👤 Customer: ${escapeMd(updatedOrder.customer_name || "N/A")}\n` +
+              `📞 Phone: ${escapeMd(updatedOrder.phone || "N/A")}\n` +
+              `📍 Address: ${escapeMd(updatedOrder.address || "N/A")}\n` +
+              `💳 Delivery & Payment: ${delivery.label}\n` +
+              (updatedOrder.note
+                ? `📝 Note: ${escapeMd(updatedOrder.note)}\n`
+                : "") +
+              `━━━━━━━━━━━━━━━━━━━\n` +
+              (itemLines ? `${itemLines}\n━━━━━━━━━━━━━━━━━━━\n` : "") +
+              `💰 Total: $${Number(updatedOrder.total_amount).toFixed(2)} (${totalKHR} ៛)\n` +
+              `${delivery.notice}` +
+              (newType === "KHQR"
+                ? "\n\n📲 Customer pays via Bakong KHQR (USD amount locked in QR). Verify in Bakong before Confirm."
+                : "");
+
+            await bot
+              .editMessageText(bodyText, {
                 chat_id: query.message.chat.id,
                 message_id: query.message.message_id,
-                parse_mode: "Markdown",
+                // plain text avoids Markdown parse errors on addresses/names
                 reply_markup: {
                   inline_keyboard: [
                     [
@@ -391,9 +425,19 @@ if (!TELEGRAM_BOT_TOKEN) {
                     ],
                   ],
                 },
-              },
-            )
-            .catch(() => {});
+              })
+              .catch((e) =>
+                logger.warn("[Telegram] editMessageText tg_set_type:", e.message),
+              );
+          } catch (setErr) {
+            logger.error("[Telegram] tg_set_type error:", setErr.message);
+            await bot
+              .answerCallbackQuery(query.id, {
+                text: `⚠️ ${setErr.message || "Could not set delivery type"}`,
+                show_alert: true,
+              })
+              .catch(() => {});
+          }
         } else if (action === "tg_return") {
           orderService.returnOrder(orderId);
           await bot.answerCallbackQuery(query.id, {
@@ -676,6 +720,50 @@ async function notifyReturned(orderId) {
   }
 }
 
+
+/**
+ * Notify owner that the customer tapped "I've Paid" on KHQR screen.
+ * Owner still verifies in Bakong app, then taps Confirm.
+ * @param {object} order
+ */
+async function notifyCustomerPaidClaim(order) {
+  if (!bot || !order) return;
+  try {
+    const totalKHR = (Number(order.total_amount) * 4100).toLocaleString();
+    const text =
+      `💳 *Customer claims PAID — ${order.id}*\n` +
+      `━━━━━━━━━━━━━━━━━━━\n` +
+      `👤 ${escapeMd(order.customer_name || "N/A")} · ${escapeMd(order.phone || "")}\n` +
+      `💰 $${Number(order.total_amount).toFixed(2)} (${totalKHR} ៛)\n` +
+      `📲 Bakong KHQR (USD amount locked in QR)\n` +
+      `━━━━━━━━━━━━━━━━━━━\n` +
+      `⏰ Open *Bakong app*, verify the transfer, then tap ✅ *Confirm Payment* below.`;
+    await _send(text, {
+      parse_mode: "Markdown",
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: "✅ Confirm Payment",
+              callback_data: `tg_confirm:${order.id}`,
+            },
+            {
+              text: "❌ Cancel",
+              callback_data: `tg_cancel:${order.id}`,
+            },
+          ],
+        ],
+      },
+    });
+    logger.info(`[Telegram] Customer paid-claim alert sent for ${order.id}`);
+  } catch (err) {
+    logger.error(
+      `[Telegram] notifyCustomerPaidClaim error:`,
+      err.message,
+    );
+  }
+}
+
 /**
  * Stop the bot polling (called on graceful shutdown).
  */
@@ -691,5 +779,6 @@ module.exports = {
   notifyShipped,
   notifyCancelled,
   notifyReturned,
+  notifyCustomerPaidClaim,
   shutdown,
 };
