@@ -42,6 +42,7 @@
       onlyLeft: 'Only {n} left',
       soldOut: 'Sold Out',
       addToBag: '+ Add to Bag',
+      selectStyle: 'Select Style',
       bagLabel: 'Bag:',
       viewCart: 'View Cart',
       bagTitle: 'Your Shopping Bag',
@@ -136,6 +137,7 @@
       onlyLeft: 'នៅសល់តែ {n}',
       soldOut: 'អស់ពីស្តុក',
       addToBag: '+ ដាក់ចូលកន្ត្រក',
+      selectStyle: 'ជ្រើសរើសម៉ូដ',
       bagLabel: 'កន្ត្រក:',
       viewCart: 'មើលកន្ត្រក',
       bagTitle: 'កន្ត្រកទិញទំនិញរបស់អ្នក',
@@ -519,6 +521,45 @@
     }, 2800);
   }
 
+  // Theme Management (Light Mode Default, Dark Mode Toggle)
+  window.toggleTheme = function () {
+    const isDark = document.documentElement.classList.contains('dark');
+    const newTheme = isDark ? 'light' : 'dark';
+    applyTheme(newTheme);
+    try {
+      localStorage.setItem('theme', newTheme);
+    } catch (e) {}
+    showToast(newTheme === 'dark' ? 'Switched to Dark Mode 🌙' : 'Switched to Light Mode ☀️', 'info');
+  };
+
+  function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    const themeIcon = document.getElementById('theme-icon');
+    const themeLabel = document.getElementById('theme-label');
+    if (themeIcon) themeIcon.textContent = isDark ? '🌙' : '☀️';
+    if (themeLabel) themeLabel.textContent = isDark ? 'Dark' : 'Light';
+  }
+
+  function initTheme() {
+    let savedTheme = 'light';
+    try {
+      savedTheme = localStorage.getItem('theme') || 'light';
+    } catch (e) {}
+    applyTheme(savedTheme);
+  }
+
+  // Cross-tab theme sync
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'theme' && e.newValue) {
+      applyTheme(e.newValue);
+    }
+  });
+
   // Language Toggle Handler
   window.toggleLanguage = function () {
     currentLang = currentLang === 'en' ? 'km' : 'en';
@@ -661,10 +702,10 @@
   function renderAuthStatus(verified, customMsg) {
     if (verified) {
       const displayId = psid && psid.length > 10 ? `${psid.slice(0, 6)}…${psid.slice(-4)}` : (psid || '');
-      headerConnBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60';
-      headerConnBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5"></span> ${t('connected')}`;
+      headerConnBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700/60 shadow-sm';
+      headerConnBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span> ${t('connected')}`;
 
-      authBanner.className = 'max-w-md mx-auto px-4 py-2 text-xs flex items-center justify-between border-b transition-colors bg-emerald-950/40 text-emerald-300 border-emerald-800/40';
+      authBanner.className = 'max-w-md mx-auto px-4 py-2 text-xs flex items-center justify-between border-b transition-colors bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40';
       authBannerIcon.textContent = '✅';
       if (customerProfile.name) {
         authBannerText.innerHTML = `<strong>${t('connectedBannerName', { name: escapeHtml(customerProfile.name) })}</strong>`;
@@ -675,10 +716,10 @@
       checkoutAuthAlert.classList.add('hidden');
       submitOrderBtn.disabled = false;
     } else {
-      headerConnBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-700/60';
+      headerConnBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#121316] text-white border border-[#27272a] shadow-sm dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700/60';
       headerConnBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1.5"></span> ${t('guestMode')}`;
 
-      authBanner.className = 'max-w-md mx-auto px-4 py-2 text-xs flex items-center justify-between border-b transition-colors bg-amber-950/30 text-amber-300/90 border-amber-800/30';
+      authBanner.className = 'max-w-md mx-auto px-4 py-2 text-xs flex items-center justify-between border-b transition-colors bg-[#18181b] text-slate-100 border-[#27272a] dark:bg-amber-950/30 dark:text-amber-300/90 dark:border-amber-800/30';
       authBannerIcon.textContent = '📱';
       authBannerText.innerHTML = `<strong>${customMsg || t('guestBanner')}</strong>`;
 
@@ -825,7 +866,7 @@
         onclick="window.openStyleModal('${product.id}')">
         <div>
           <!-- Image Container -->
-          <div class="relative w-full aspect-square bg-slate-900 overflow-hidden">
+          <div class="relative w-full aspect-square bg-slate-100 dark:bg-slate-900 overflow-hidden">
             <img id="card-img-${product.id}" src="${displayPhoto}" alt="${escapeHtml(product.name)}" loading="lazy"
               class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'">
@@ -853,16 +894,16 @@
 
           <!-- Details -->
           <div class="p-2 pb-0.5">
-            <span class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold block mb-0.5">
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold block mb-0.5">
               ${escapeHtml(getCategoryDisplay(product.category))}
             </span>
-            <h3 class="text-xs font-bold text-white leading-snug line-clamp-1 mb-1">
+            <h3 class="text-xs font-bold text-slate-900 dark:text-white leading-snug line-clamp-1 mb-1">
               ${escapeHtml(product.name)}
             </h3>
 
             <!-- Dual Currency Pricing -->
             <div class="mt-1.5">
-              <div class="text-sm font-extrabold text-white leading-tight" id="card-price-usd-${product.id}">
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white leading-tight" id="card-price-usd-${product.id}">
                 ${priceUsdText}
               </div>
             </div>
@@ -874,8 +915,8 @@
           <button type="button"
             ${isSoldOut ? 'disabled' : ''}
             onclick="event.stopPropagation(); window.openStyleModal('${product.id}')"
-            class="${isSoldOut ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'btn-gold'} w-full py-1.5 rounded-xl text-xs font-bold flex items-center justify-center space-x-1">
-            <span>${isSoldOut ? t('soldOut') : (hasVariants ? 'Select Style' : t('addToBag'))}</span>
+            class="${isSoldOut ? 'bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed' : 'btn-gold'} w-full py-1.5 rounded-xl text-xs font-bold flex items-center justify-center space-x-1">
+            <span>${isSoldOut ? t('soldOut') : (hasVariants ? t('selectStyle') : t('addToBag'))}</span>
           </button>
         </div>
       </div>
@@ -960,9 +1001,9 @@
         <section class="category-curated-block">
           <div class="section-header">
             <div class="flex items-center space-x-2">
-              <h3 class="text-sm font-bold text-white tracking-wide">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white tracking-wide">
                 ${escapeHtml(label)}
-                <span class="text-[11px] font-normal text-slate-400 ml-1">(${items.length})</span>
+                <span class="text-[11px] font-normal text-slate-500 dark:text-slate-400 ml-1">(${items.length})</span>
               </h3>
             </div>
             <button type="button" onclick="window.selectCategory('${escapeHtml(catName)}')"
@@ -994,16 +1035,9 @@
       product,
       selectedVariants: new Map(),
       focusedVariantIndex: 0,
-      currentTrackPos: 1,
-      isAnimating: false,
-      swipeStartX: 0,
-      swipeStartY: 0,
-      swipeCurrentX: 0,
-      isSwiping: false,
-      isScrollLocked: false,
     };
 
-    // Find default focused index
+    // Find default focused index & pre-select first in-stock variant
     if (hasVariants) {
       let defaultIdx = 0;
       if (defaultVariantId) {
@@ -1014,7 +1048,11 @@
         if (firstAvail >= 0) defaultIdx = firstAvail;
       }
       styleModalState.focusedVariantIndex = defaultIdx;
-      styleModalState.currentTrackPos = product.variant_list.length > 1 ? defaultIdx + 1 : 0;
+
+      const defVariant = product.variant_list[defaultIdx];
+      if (defVariant && defVariant.stock > 0) {
+        styleModalState.selectedVariants.set(defVariant.id, { variant: defVariant, qty: 1 });
+      }
     }
 
     buildStyleModalDOM();
@@ -1024,6 +1062,10 @@
   };
 
   window.closeStyleModal = function (syncHistory = true) {
+    if (window.smSwiperInstance) {
+      try { window.smSwiperInstance.destroy(true, true); } catch (e) {}
+      window.smSwiperInstance = null;
+    }
     if (styleModal) styleModal.classList.add('hidden');
     document.body.style.overflow = '';
     if (syncHistory) {
@@ -1031,7 +1073,7 @@
     }
   };
 
-  // ── Gallery Infinite Carousel Helpers ─────────────────────────────────────
+  // ── Gallery Carousel Helpers (Powered by Swiper.js) ────────────────────────
   function updateGalleryDetails(focusedIdx) {
     const { product } = styleModalState;
     if (!product) return;
@@ -1040,6 +1082,8 @@
 
     const v = product.variant_list[focusedIdx];
     if (!v) return;
+
+    styleModalState.focusedVariantIndex = focusedIdx;
 
     // 1. Stock badge
     const badge = document.getElementById('sm-stock-badge');
@@ -1057,21 +1101,29 @@
     const skuEl = document.getElementById('sm-sku');
     if (skuEl) skuEl.textContent = v.id;
 
-    // 3. Dots
-    const dots = document.querySelectorAll('.sm-dot');
-    dots.forEach((dot, i) => {
-      dot.classList.toggle('sm-dot-active', i === focusedIdx);
-    });
-
-    // 4. Prices
+    // 3. Prices
     const priceUsd = document.getElementById('sm-price-usd');
     const priceKhr = document.getElementById('sm-price-khr');
     if (priceUsd) priceUsd.textContent = formatUSD(v.sell_price);
     if (priceKhr) priceKhr.textContent = formatKHR(v.sell_price);
 
-    // 5. Name
+    // 4. Name
     const nameLabel = document.getElementById('sm-focused-name');
     if (nameLabel) nameLabel.innerHTML = `<span>${escapeHtml(v.color_name)}</span>`;
+
+    // 5. Auto-select variant on gallery swipe if in stock
+    const { selectedVariants } = styleModalState;
+    if (v.stock > 0) {
+      const qtyEl = document.getElementById('sm-qty');
+      let currentQty = qtyEl ? (parseInt(qtyEl.textContent, 10) || 1) : 1;
+      if (currentQty > v.stock) currentQty = v.stock;
+      if (qtyEl) qtyEl.textContent = currentQty;
+
+      selectedVariants.clear();
+      selectedVariants.set(v.id, { variant: v, qty: currentQty });
+      renderStyleTiles();
+      renderModalAddBtn();
+    }
 
     // 6. Highlight focused tile ring & auto-scroll into view in horizontal reel
     product.variant_list.forEach((variant, i) => {
@@ -1086,73 +1138,21 @@
   }
 
   function galleryGoTo(targetIdx) {
-    const { product } = styleModalState;
-    if (!product || !Array.isArray(product.variant_list)) return;
-    const N = product.variant_list.length;
-    if (N < 2) return;
-    const track = document.getElementById('sm-gallery-track');
-    if (!track) return;
-
-    styleModalState.isAnimating = true;
-    setTimeout(() => { styleModalState.isAnimating = false; }, 350);
-
-    styleModalState.focusedVariantIndex = targetIdx;
-    styleModalState.currentTrackPos = targetIdx + 1;
-    track.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
-    track.style.transform = `translateX(-${(targetIdx + 1) * 100}%)`;
-    updateGalleryDetails(targetIdx);
+    if (window.smSwiperInstance) {
+      window.smSwiperInstance.slideTo(targetIdx);
+    }
   }
 
   window.galleryGoTo = galleryGoTo;
 
   window.smGalleryNext = function (e) {
     if (e && e.stopPropagation) e.stopPropagation();
-    const { product, isAnimating } = styleModalState;
-    if (!product || !Array.isArray(product.variant_list)) return;
-    const N = product.variant_list.length;
-    if (N < 2 || isAnimating) return;
-
-    const track = document.getElementById('sm-gallery-track');
-    if (!track) return;
-
-    styleModalState.isAnimating = true;
-    setTimeout(() => { styleModalState.isAnimating = false; }, 350);
-
-    styleModalState.currentTrackPos += 1;
-    const nextPos = styleModalState.currentTrackPos;
-
-    track.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
-    track.style.transform = `translateX(-${nextPos * 100}%)`;
-
-    // Seamless loop logical index: if beyond real slides, it's slide 0
-    const logicalIdx = nextPos > N ? 0 : nextPos - 1;
-    styleModalState.focusedVariantIndex = logicalIdx;
-    updateGalleryDetails(logicalIdx);
+    if (window.smSwiperInstance) window.smSwiperInstance.slideNext();
   };
 
   window.smGalleryPrev = function (e) {
     if (e && e.stopPropagation) e.stopPropagation();
-    const { product, isAnimating } = styleModalState;
-    if (!product || !Array.isArray(product.variant_list)) return;
-    const N = product.variant_list.length;
-    if (N < 2 || isAnimating) return;
-
-    const track = document.getElementById('sm-gallery-track');
-    if (!track) return;
-
-    styleModalState.isAnimating = true;
-    setTimeout(() => { styleModalState.isAnimating = false; }, 350);
-
-    styleModalState.currentTrackPos -= 1;
-    const prevPos = styleModalState.currentTrackPos;
-
-    track.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
-    track.style.transform = `translateX(-${prevPos * 100}%)`;
-
-    // Seamless loop logical index: if before real slides, it's slide N-1
-    const logicalIdx = prevPos < 1 ? N - 1 : prevPos - 1;
-    styleModalState.focusedVariantIndex = logicalIdx;
-    updateGalleryDetails(logicalIdx);
+    if (window.smSwiperInstance) window.smSwiperInstance.slidePrev();
   };
 
   // ── Build the full modal DOM (called once per open) ─────────────────────
@@ -1163,33 +1163,22 @@
     const variants = hasVariants ? product.variant_list : [];
     const N = variants.length;
 
-    // ── Gallery images with infinite clones when N > 1 ──
     let gallerySlides = '';
-    let initialTransform = 'translateX(0)';
-
-    if (hasVariants) {
-      if (N > 1) {
-        const lastV = variants[N - 1];
-        const firstV = variants[0];
-        const cloneLast = `<div class="sm-slide" data-clone="last"><img src="${lastV.photo_url || product.photo_url || DEFAULT_IMAGE}" alt="${escapeHtml(lastV.color_name)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'"></div>`;
-        const cloneFirst = `<div class="sm-slide" data-clone="first"><img src="${firstV.photo_url || product.photo_url || DEFAULT_IMAGE}" alt="${escapeHtml(firstV.color_name)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'"></div>`;
-        const realSlides = variants.map((v, i) => {
-          const photo = v.photo_url || product.photo_url || DEFAULT_IMAGE;
-          return `<div class="sm-slide" data-index="${i}"><img src="${photo}" alt="${escapeHtml(v.color_name)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'"></div>`;
-        }).join('');
-        gallerySlides = cloneLast + realSlides + cloneFirst;
-        styleModalState.currentTrackPos = focusedVariantIndex + 1;
-        initialTransform = `translateX(-${(focusedVariantIndex + 1) * 100}%)`;
-      } else {
-        const v = variants[0];
-        gallerySlides = `<div class="sm-slide" data-index="0"><img src="${v.photo_url || product.photo_url || DEFAULT_IMAGE}" alt="${escapeHtml(v.color_name)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'"></div>`;
-        styleModalState.currentTrackPos = 0;
-        initialTransform = 'translateX(0)';
-      }
+    if (hasVariants && N > 0) {
+      gallerySlides = variants.map((v, i) => {
+        const photo = v.photo_url || product.photo_url || DEFAULT_IMAGE;
+        return `
+          <div class="swiper-slide" data-index="${i}">
+            <img src="${photo}" alt="${escapeHtml(v.color_name)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'">
+          </div>
+        `;
+      }).join('');
     } else {
-      gallerySlides = `<div class="sm-slide" data-index="0"><img src="${product.photo_url || DEFAULT_IMAGE}" alt="${escapeHtml(product.name)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'"></div>`;
-      styleModalState.currentTrackPos = 0;
-      initialTransform = 'translateX(0)';
+      gallerySlides = `
+        <div class="swiper-slide" data-index="0">
+          <img src="${product.photo_url || DEFAULT_IMAGE}" alt="${escapeHtml(product.name)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'">
+        </div>
+      `;
     }
 
     const initialV = hasVariants ? variants[focusedVariantIndex] : null;
@@ -1202,12 +1191,7 @@
       ? `<span class="sm-badge sm-badge-amber">${t('onlyLeft', { n: initStock })}</span>`
       : `<span class="sm-badge sm-badge-green">${t('inStock')}</span>`;
 
-    // ── Pagination dots (visual indicator only, non-clickable) ──
-    const dotsHtml = hasVariants && N > 1
-      ? `<div class="sm-dots">${variants.map((_, i) => `<span class="sm-dot ${i === focusedVariantIndex ? 'sm-dot-active' : ''}"></span>`).join('')}</div>`
-      : '';
-
-    // ── Nav arrows (modern luxury glass buttons with SVG chevrons) ──
+    // ── Nav arrows ──
     const arrowsHtml = hasVariants && N > 1 ? `
       <button type="button" class="sm-arrow sm-arrow-left" onclick="window.smGalleryPrev(event)" aria-label="Previous style">
         <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1221,103 +1205,104 @@
       </button>
     ` : '';
 
-    // ── Style tiles (multi-select) ──
+    // ── Style tiles ──
     const tilesHtml = hasVariants
       ? `<div id="sm-tiles" class="sm-tiles-grid">${variants.map((v) => renderStyleTileHTML(v)).join('')}</div>`
       : '';
 
-    // ── Global quantity stepper (only for single-variant/no-variant products) ──
-    const qtyStepperHtml = !hasVariants ? `
+    // ── Global quantity stepper ──
+    const initQty = (hasVariants && styleModalState.selectedVariants.size > 0)
+      ? [...styleModalState.selectedVariants.values()][0].qty
+      : 1;
+
+    const qtyStepperHtml = `
       <div class="sm-qty-row">
-        <span class="text-xs font-semibold text-slate-300">Quantity</span>
+        <span class="text-xs font-semibold text-slate-900 dark:text-slate-300">Quantity</span>
         <div class="flex items-center space-x-3">
           <button type="button" onclick="window.smChangeQty(-1)" class="sm-qty-btn">−</button>
-          <span id="sm-qty" class="text-xs font-extrabold text-white w-5 text-center">1</span>
+          <span id="sm-qty" class="text-xs font-extrabold text-slate-900 dark:text-white w-6 text-center">${initQty}</span>
           <button type="button" onclick="window.smChangeQty(1)" class="sm-qty-btn">+</button>
         </div>
       </div>
-    ` : '';
+    `;
 
     // ── Assemble into the modal scrollable content ──
     const scrollEl = document.querySelector('#style-modal .modal-sheet > div.overflow-y-auto');
     if (!scrollEl) return;
 
     scrollEl.innerHTML = `
-      <!-- Swipeable Gallery -->
-      <div class="sm-gallery" id="sm-gallery"
-        data-product-id="${product.id}"
-        ontouchstart="window.smTouchStart(event)"
-        ontouchmove="window.smTouchMove(event)"
-        ontouchend="window.smTouchEnd(event)">
-
-        <div class="sm-gallery-track" id="sm-gallery-track"
-          style="transform: ${initialTransform}; transition: none;">
+      <!-- Swiper Mobile-Optimized Gallery -->
+      <div class="sm-gallery swiper" id="sm-gallery">
+        <div class="swiper-wrapper">
           ${gallerySlides}
         </div>
 
         <!-- Stock badge -->
-        <div id="sm-stock-badge" class="absolute top-2.5 left-2.5">${stockBadgeHtml}</div>
+        <div id="sm-stock-badge" class="absolute top-2.5 left-2.5 z-10">${stockBadgeHtml}</div>
 
         ${arrowsHtml}
-        ${dotsHtml}
+
+        <!-- Standard Clickable Pagination Bullets (matching swiperjs.com/demos#pagination) -->
+        ${hasVariants && N > 1 ? '<div class="swiper-pagination"></div>' : ''}
       </div>
 
       <!-- Product Info (Split Two-Column Luxury Layout) -->
       <div class="flex items-start justify-between gap-3 pt-0.5">
         <div class="min-w-0 flex-1">
-          <h2 id="style-modal-title" class="text-sm font-extrabold text-white leading-snug truncate">${escapeHtml(product.name)}</h2>
-          ${hasVariants ? `<p id="sm-focused-name" class="text-xs text-[#f3d489] font-semibold mt-0.5 flex items-center space-x-1 truncate"><span>${escapeHtml(initialV ? initialV.color_name : '')}</span></p>` : ''}
+          <h2 id="style-modal-title" class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug truncate">${escapeHtml(product.name)}</h2>
+          ${hasVariants ? `<p id="sm-focused-name" class="text-xs text-[#855d0a] dark:text-[#f3d489] font-bold mt-0.5 flex items-center space-x-1 truncate"><span>${escapeHtml(initialV ? initialV.color_name : '')}</span></p>` : ''}
         </div>
         <div class="text-right flex-shrink-0">
-          <div id="sm-price-usd" class="text-base font-extrabold text-white leading-none">${formatUSD(initPrice)}</div>
-          <div id="sm-price-khr" class="text-[11px] font-semibold text-[#e5c36a] mt-0.5">${formatKHR(initPrice)}</div>
+          <div id="sm-price-usd" class="text-base font-extrabold text-slate-900 dark:text-white leading-none">${formatUSD(initPrice)}</div>
+          <div id="sm-price-khr" class="text-[11px] font-bold text-[#855d0a] dark:text-[#e5c36a] mt-0.5">${formatKHR(initPrice)}</div>
         </div>
       </div>
 
       ${hasVariants ? `
-        <!-- Multi-select style tiles -->
+        <!-- Style selection reel -->
         <div>
           <div class="flex items-center justify-between mb-2">
-            <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Select Styles:</label>
-            <span id="sm-selection-count" class="text-[10px] text-[#f3d489] font-semibold"></span>
+            <label class="text-[11px] font-bold text-slate-900 dark:text-slate-300 uppercase tracking-wider">Style / Color:</label>
+            <span id="sm-selection-count" class="text-[10px] text-[#855d0a] dark:text-[#f3d489] font-bold"></span>
           </div>
           ${tilesHtml}
-          <p class="text-[10px] text-slate-500 mt-1.5 text-center">Swipe to explore styles · Tap to select</p>
+          <p class="text-[10px] text-slate-600 dark:text-slate-400 mt-1.5 text-center">Tap a style to preview & select</p>
         </div>
       ` : ''}
 
       ${qtyStepperHtml}
     `;
 
-    // Seamless loop transitionend listener
-    const track = document.getElementById('sm-gallery-track');
-    if (track && hasVariants && N > 1) {
-      track.addEventListener('transitionend', (e) => {
-        if (e.target !== track || e.propertyName !== 'transform') return;
-        const { product, currentTrackPos } = styleModalState;
-        if (!product || !Array.isArray(product.variant_list)) return;
-        const total = product.variant_list.length;
-        if (total < 2) return;
-
-        if (currentTrackPos >= total + 1) {
-          // Wrapped past the end to cloned first slide -> silently jump to real first slide
-          track.style.transition = 'none';
-          styleModalState.currentTrackPos = 1;
-          track.style.transform = 'translateX(-100%)';
-          void track.offsetHeight;
-        } else if (currentTrackPos <= 0) {
-          // Wrapped before the start to cloned last slide -> silently jump to real last slide
-          track.style.transition = 'none';
-          styleModalState.currentTrackPos = total;
-          track.style.transform = `translateX(-${total * 100}%)`;
-          void track.offsetHeight;
-        }
-        styleModalState.isAnimating = false;
-      });
-    }
-
     renderStyleTiles();
     renderModalAddBtn();
+
+    // ── Instantiate Swiper with Standard Pagination ──
+    if (window.smSwiperInstance) {
+      try { window.smSwiperInstance.destroy(true, true); } catch (e) {}
+      window.smSwiperInstance = null;
+    }
+
+    if (hasVariants && N > 1 && typeof Swiper !== 'undefined') {
+      window.smSwiperInstance = new Swiper('#sm-gallery', {
+        initialSlide: focusedVariantIndex,
+        slidesPerView: 1,
+        spaceBetween: 0,
+        speed: 280,
+        resistanceRatio: 0.85,
+        grabCursor: true,
+        touchEventsTarget: 'wrapper',
+        passiveListeners: true,
+        pagination: {
+          el: '#sm-gallery .swiper-pagination',
+          clickable: true,
+        },
+        on: {
+          slideChange: function () {
+            updateGalleryDetails(this.activeIndex);
+          },
+        },
+      });
+    }
   }
 
   function renderStyleTileHTML(v) {
@@ -1336,39 +1321,21 @@
           <span class="sm-tile-name">${escapeHtml(v.color_name)}</span>
           <span class="sm-tile-price">${formatUSD(v.sell_price)}</span>
         </div>
-        <!-- Per-tile qty stepper (shown when selected) -->
-        <div class="sm-tile-qty" id="sm-tile-qty-${v.id}">
-          <button class="sm-tile-qty-btn" onclick="event.stopPropagation(); window.smTileQty('${v.id}', -1)">−</button>
-          <span id="sm-tile-qty-val-${v.id}" class="sm-tile-qty-val">1</span>
-          <button class="sm-tile-qty-btn" onclick="event.stopPropagation(); window.smTileQty('${v.id}', 1)">+</button>
-        </div>
       </div>
     `;
   }
 
   function renderStyleTiles() {
-    const { product, selectedVariants } = styleModalState;
+    const { product, selectedVariants, focusedVariantIndex } = styleModalState;
     if (!product || !product.variant_list) return;
-    product.variant_list.forEach((v) => {
+    product.variant_list.forEach((v, i) => {
       const tile = document.getElementById(`sm-tile-${v.id}`);
       if (!tile) return;
       const isSel = selectedVariants.has(v.id);
       tile.classList.toggle('sm-tile-selected', isSel);
+      tile.classList.toggle('sm-tile-focused', i === focusedVariantIndex);
       const checkEl = document.getElementById(`sm-check-${v.id}`);
       if (checkEl) checkEl.classList.toggle('sm-check-visible', isSel);
-      const qtyEl = document.getElementById(`sm-tile-qty-${v.id}`);
-      if (qtyEl) qtyEl.classList.toggle('sm-tile-qty-visible', isSel);
-      if (isSel) {
-        const qtyVal = document.getElementById(`sm-tile-qty-val-${v.id}`);
-        if (qtyVal) qtyVal.textContent = selectedVariants.get(v.id).qty;
-      }
-    });
-    // Highlight focused variant's tile with a subtle ring
-    const focusedV = product.variant_list[styleModalState.focusedVariantIndex];
-    product.variant_list.forEach((v, i) => {
-      const tile = document.getElementById(`sm-tile-${v.id}`);
-      if (!tile) return;
-      tile.classList.toggle('sm-tile-focused', i === styleModalState.focusedVariantIndex);
     });
   }
 
@@ -1381,16 +1348,17 @@
 
     if (hasVariants) {
       if (selectedVariants.size === 0) {
-        btn.disabled = false;
-        btn.className = 'btn-gold-outline w-full py-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-2';
-        btn.innerHTML = '<span>Select a style above to add to bag</span>';
+        btn.disabled = true;
+        btn.className = 'w-full py-3 rounded-xl text-xs font-bold bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed';
+        btn.innerHTML = `<span>${t('soldOut')}</span>`;
       } else {
-        const totalQty = [...selectedVariants.values()].reduce((s, e) => s + e.qty, 0);
-        const totalPrice = [...selectedVariants.values()].reduce((s, e) => s + e.qty * Number(e.variant.sell_price), 0);
+        const entry = [...selectedVariants.values()][0];
+        const qty = entry.qty;
+        const unitPrice = Number(entry.variant.sell_price);
+        const totalPrice = qty * unitPrice;
         btn.disabled = false;
         btn.className = 'btn-gold w-full py-3 rounded-xl text-xs font-bold shadow-lg flex items-center justify-center space-x-2';
-        const itemWord = totalQty === 1 ? 'item' : 'items';
-        btn.innerHTML = `<span>Add ${totalQty} ${itemWord} to Bag • ${formatUSD(totalPrice)}</span>`;
+        btn.innerHTML = `<span>${t('addToBag')} • ${formatUSD(totalPrice)}</span>`;
       }
     } else {
       // No-variant product: use sm-qty
@@ -1398,7 +1366,7 @@
       const price = Number(product.sell_price);
       if (product.stock <= 0) {
         btn.disabled = true;
-        btn.className = 'w-full py-3 rounded-xl text-xs font-bold bg-slate-800 text-slate-500 cursor-not-allowed';
+        btn.className = 'w-full py-3 rounded-xl text-xs font-bold bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed';
         btn.innerHTML = `<span>${t('soldOut')}</span>`;
       } else {
         btn.disabled = false;
@@ -1407,18 +1375,19 @@
       }
     }
 
-    // Update selection count label
+    // Update selection indicator
     const countEl = document.getElementById('sm-selection-count');
-    if (countEl) {
-      if (selectedVariants.size === 0) {
-        countEl.textContent = 'None selected';
+    if (countEl && hasVariants) {
+      if (selectedVariants.size > 0) {
+        const entry = [...selectedVariants.values()][0];
+        countEl.textContent = entry.variant.stock > 0 ? `${entry.variant.color_name} • ${t('inStock')}` : t('soldOut');
       } else {
-        countEl.textContent = `${selectedVariants.size} style${selectedVariants.size > 1 ? 's' : ''} selected`;
+        countEl.textContent = '';
       }
     }
   }
 
-  // ── Tile toggle (select/deselect) ─────────────────────────────────────────
+  // ── Tile toggle (single-select style with gallery focus) ─────────────────
   window.smToggleTile = function (variantId) {
     const { product, selectedVariants } = styleModalState;
     if (!product || !product.variant_list) return;
@@ -1429,116 +1398,51 @@
       return;
     }
 
-    // Also focus on this tile's image in the gallery
+    const qtyEl = document.getElementById('sm-qty');
+    let currentQty = qtyEl ? (parseInt(qtyEl.textContent, 10) || 1) : 1;
+    if (currentQty > v.stock) currentQty = v.stock;
+    if (qtyEl) qtyEl.textContent = currentQty;
+
+    // Single select: focus and select this variant
+    selectedVariants.clear();
+    selectedVariants.set(variantId, { variant: v, qty: currentQty });
+
+    // Focus on this tile's image in the gallery
     const idx = product.variant_list.indexOf(v);
     if (idx >= 0) galleryGoTo(idx);
 
-    if (selectedVariants.has(variantId)) {
-      selectedVariants.delete(variantId);
-    } else {
-      selectedVariants.set(variantId, { variant: v, qty: 1 });
-    }
     renderStyleTiles();
     renderModalAddBtn();
   };
 
-  // ── Per-tile qty stepper ───────────────────────────────────────────────────
-  window.smTileQty = function (variantId, delta) {
-    const { selectedVariants } = styleModalState;
-    if (!selectedVariants.has(variantId)) return;
-    const entry = selectedVariants.get(variantId);
-    const maxStock = entry.variant.stock;
-    const next = entry.qty + delta;
-    if (next < 1) {
-      // Deselect if qty goes to 0
-      selectedVariants.delete(variantId);
-    } else if (next > maxStock) {
-      showToast(t('stockLimit', { n: maxStock }), 'warning');
-      return;
-    } else {
-      entry.qty = next;
-    }
-    renderStyleTiles();
-    renderModalAddBtn();
-  };
-
-  // ── Single product qty stepper ─────────────────────────────────────────────
+  // ── Unified quantity stepper ──────────────────────────────────────────────
   window.smChangeQty = function (delta) {
-    const { product } = styleModalState;
+    const { product, selectedVariants } = styleModalState;
     if (!product) return;
+    const hasVariants = Array.isArray(product.variant_list) && product.variant_list.length > 0;
     const qtyEl = document.getElementById('sm-qty');
     if (!qtyEl) return;
     const curr = parseInt(qtyEl.textContent, 10) || 1;
     const next = curr + delta;
     if (next < 1) return;
-    if (next > product.stock) {
-      showToast(t('stockLimit', { n: product.stock }), 'warning');
+
+    let maxStock = product.stock;
+    if (hasVariants && selectedVariants.size > 0) {
+      const entry = [...selectedVariants.values()][0];
+      maxStock = entry.variant.stock;
+    }
+
+    if (next > maxStock) {
+      showToast(t('stockLimit', { n: maxStock }), 'warning');
       return;
     }
+
     qtyEl.textContent = next;
+    if (hasVariants && selectedVariants.size > 0) {
+      const entry = [...selectedVariants.values()][0];
+      entry.qty = next;
+    }
     renderModalAddBtn();
-  };
-
-  // ── Touch swipe handlers (with seamless looping) ──────────────────────────
-  window.smTouchStart = function (e) {
-    if (!e.touches || e.touches.length === 0) return;
-    styleModalState.swipeStartX = e.touches[0].clientX;
-    styleModalState.swipeStartY = e.touches[0].clientY;
-    styleModalState.swipeCurrentX = e.touches[0].clientX;
-    styleModalState.isSwiping = true;
-    styleModalState.isScrollLocked = false;
-    const track = document.getElementById('sm-gallery-track');
-    if (track) track.style.transition = 'none';
-  };
-
-  window.smTouchMove = function (e) {
-    if (!styleModalState.isSwiping || !e.touches || e.touches.length === 0) return;
-    styleModalState.swipeCurrentX = e.touches[0].clientX;
-    const dx = styleModalState.swipeCurrentX - styleModalState.swipeStartX;
-    const dy = e.touches[0].clientY - styleModalState.swipeStartY;
-
-    if (!styleModalState.isScrollLocked) {
-      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 6) {
-        styleModalState.isScrollLocked = true;
-      }
-    }
-
-    if (styleModalState.isScrollLocked) {
-      if (e.cancelable) e.preventDefault();
-      const { product, currentTrackPos } = styleModalState;
-      if (!product || !Array.isArray(product.variant_list) || product.variant_list.length < 2) return;
-      const gallery = document.getElementById('sm-gallery');
-      const galleryW = gallery ? gallery.offsetWidth : 340;
-      const baseOffset = (currentTrackPos || 1) * galleryW;
-      const track = document.getElementById('sm-gallery-track');
-      if (track) {
-        track.style.transform = `translateX(${-baseOffset + dx}px)`;
-      }
-    }
-  };
-
-  window.smTouchEnd = function (e) {
-    if (!styleModalState.isSwiping) return;
-    styleModalState.isSwiping = false;
-    const dx = styleModalState.swipeCurrentX - styleModalState.swipeStartX;
-    const threshold = 35;
-    const { product, currentTrackPos } = styleModalState;
-    if (!product || !Array.isArray(product.variant_list) || product.variant_list.length < 2) return;
-
-    if (dx < -threshold) {
-      // Swiped right-to-left -> Next slide
-      window.smGalleryNext();
-    } else if (dx > threshold) {
-      // Swiped left-to-right -> Prev slide
-      window.smGalleryPrev();
-    } else {
-      // Snap back to current slide
-      const track = document.getElementById('sm-gallery-track');
-      if (track) {
-        track.style.transition = 'transform 0.24s cubic-bezier(0.16, 1, 0.3, 1)';
-        track.style.transform = `translateX(-${(currentTrackPos || 1) * 100}%)`;
-      }
-    }
   };
 
   window.confirmAddStyleToCart = function () {
@@ -2317,6 +2221,7 @@
   }
 
   // Initial Boot
+  initTheme();
   applyLanguage();
   autoFillCustomerDetails();
   verifyIdentity();
