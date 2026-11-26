@@ -1,9 +1,3 @@
-/**
- * Payments Routes
- * ---------------
- * POST /api/payments/generate-qr  → generate Bakong KHQR + Base64 image
- */
-
 'use strict';
 
 const express = require('express');

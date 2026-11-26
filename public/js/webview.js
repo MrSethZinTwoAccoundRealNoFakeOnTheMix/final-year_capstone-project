@@ -1981,7 +1981,7 @@
     });
   }
 
-    // Order Submission
+  // Order Submission
   window.submitCustomerOrder = async function () {
     if (cart.length === 0) {
       showToast(t('emptyBag'), 'warning');
@@ -2040,6 +2040,7 @@
         throw new Error(data.error || 'Failed to place order.');
       }
 
+      
       const totalUSD = data.total;
       successOrderId.textContent = data.orderId;
       successOrderTotal.textContent = `${formatUSD(totalUSD)} / ${formatKHR(totalUSD)}`;
@@ -2067,7 +2068,8 @@
     }
   };
 
-  // ── KHQR payment popup (OUTSIDE submitCustomerOrder) ─────────────────────
+  // ── KHQR payment popup (no new tab) ─────────────────────────────────────
+
   let _khqrPayState = { orderId: null, md5: null, pollTimer: null, paid: false };
 
   function _khqrSetStatus(msg, type) {
@@ -2104,6 +2106,11 @@
     if (label) label.textContent = 'Order ' + orderId;
     if (usdEl) usdEl.textContent = formatUSD(totalUSD);
     if (khrEl) khrEl.textContent = formatKHR(totalUSD);
+    // KHQR is amount-locked USD, valid 15 minutes
+    var expiryHint = document.getElementById('khqr-pay-expiry');
+    if (expiryHint) {
+      expiryHint.textContent = 'Amount locked in QR (USD) · Valid 15 minutes';
+    }
     if (statusBox) {
       statusBox.classList.add('hidden');
       statusBox.textContent = '';
@@ -2166,6 +2173,42 @@
     }
   };
 
+  function _showPaymentCompleteAndReturnToShop(orderId) {
+    _khqrPayState.paid = true;
+    if (_khqrPayState.pollTimer) {
+      clearInterval(_khqrPayState.pollTimer);
+      _khqrPayState.pollTimer = null;
+    }
+    _khqrSetStatus('✅ Payment complete! Order confirmed by the shop.', 'success');
+    var btnPaid = document.getElementById('khqr-pay-btn-paid');
+    if (btnPaid) {
+      btnPaid.disabled = true;
+      btnPaid.textContent = '✓ Payment Complete';
+    }
+    setTimeout(function () {
+      window.closeKhqrPayModal();
+      if (successOrderId) successOrderId.textContent = orderId;
+      // Update success modal status text if present
+      try {
+        var statusEls = document.querySelectorAll('#success-modal .bg-amber-500\\/20, #success-modal [class*="amber"]');
+        // Prefer explicit status label inside success modal
+        var modal = document.getElementById('success-modal');
+        if (modal) {
+          var pendingBadge = modal.querySelector('.bg-amber-500\\/20, .text-amber-300');
+          if (pendingBadge) {
+            pendingBadge.textContent = 'PAYMENT VERIFIED';
+            pendingBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+          }
+        }
+      } catch (e) {}
+      if (successModal) {
+        successModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        if (typeof pushModalState === 'function') pushModalState('#view-success');
+      }
+    }, 900);
+  }
+
   window.checkKhqrPaymentStatus = async function (silent) {
     var orderId = _khqrPayState.orderId;
     var md5 = _khqrPayState.md5;
@@ -2179,28 +2222,30 @@
         body: JSON.stringify({ md5: md5 || undefined, orderId: orderId }),
       });
       var data = await res.json();
-      if (data.paid) {
-        _khqrPayState.paid = true;
-        if (_khqrPayState.pollTimer) {
-          clearInterval(_khqrPayState.pollTimer);
-          _khqrPayState.pollTimer = null;
-        }
-        _khqrSetStatus(data.message || 'Payment verified! Order confirmed.', 'success');
+      var orderStatus = (data.orderStatus || data.status || '').toUpperCase();
+
+      // Owner confirmed in Telegram/Admin → payment complete, back to shop
+      if (['CONFIRMED', 'SHIPPED', 'COMPLETED'].includes(orderStatus)) {
+        _showPaymentCompleteAndReturnToShop(orderId);
+        return;
+      }
+
+      // Bakong detected payment but owner has not confirmed yet
+      if (data.paid && orderStatus === 'PENDING') {
+        _khqrSetStatus(
+          data.message || 'Payment detected. Waiting for shop owner to verify in Bakong…',
+          'success'
+        );
         var btnPaid = document.getElementById('khqr-pay-btn-paid');
         if (btnPaid) {
           btnPaid.disabled = true;
-          btnPaid.textContent = '✓ Payment Confirmed';
+          btnPaid.textContent = '✓ Payment Detected — Awaiting Owner';
         }
-        setTimeout(function () {
-          window.closeKhqrPayModal();
-          if (successOrderId) successOrderId.textContent = orderId;
-          if (successModal) {
-            successModal.classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            if (typeof pushModalState === 'function') pushModalState('#view-success');
-          }
-        }, 1200);
-      } else if (!silent) {
+        // Keep polling until owner confirms
+        return;
+      }
+
+      if (!silent) {
         _khqrSetStatus(data.reason || 'Status: ' + (data.status || 'PENDING'), 'info');
       }
     } catch (e) {
@@ -2232,19 +2277,15 @@
               body: JSON.stringify({ md5: md5, orderId: orderId }),
             });
             var data = await res.json();
+            var st = (data.orderStatus || data.status || '').toUpperCase();
+            if (['CONFIRMED', 'SHIPPED', 'COMPLETED'].includes(st)) {
+              _showPaymentCompleteAndReturnToShop(orderId);
+              return;
+            }
             if (data.paid) {
-              _khqrPayState.paid = true;
-              _khqrSetStatus(data.message || 'Payment verified!', 'success');
-              btnPaid.textContent = '✓ Payment Confirmed';
-              setTimeout(function () {
-                window.closeKhqrPayModal();
-                if (successOrderId) successOrderId.textContent = orderId;
-                if (successModal) {
-                  successModal.classList.remove('hidden');
-                  document.body.style.overflow = 'hidden';
-                  if (typeof pushModalState === 'function') pushModalState('#view-success');
-                }
-              }, 1200);
+              _khqrSetStatus(data.message || 'Payment detected — waiting for shop owner to confirm.', 'success');
+              btnPaid.textContent = '✓ Payment Detected — Awaiting Owner';
+              // stay on pay screen; keep polling for owner confirm
               return;
             }
           }
