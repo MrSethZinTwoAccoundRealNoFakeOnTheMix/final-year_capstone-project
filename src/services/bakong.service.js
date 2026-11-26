@@ -411,6 +411,55 @@ async function createPaymentRequest({ orderId, totalAmount, customerName }) {
   }
 }
 
+/**
+ * Ask the Bakong Open API whether a KHQR (identified by its md5) has been paid.
+ * Needs BAKONG_DEV_TOKEN in .env. Never throws: on any problem it returns
+ * { paid: false, status: 'PENDING', reason } so the customer UI keeps polling.
+ */
+async function checkPaymentByMd5(md5) {
+  const token = (config.BAKONG_DEV_TOKEN || '').trim();
+  if (!md5) return { paid: false, status: 'PENDING', reason: 'md5 is required.' };
+  if (!token) {
+    return { paid: false, status: 'PENDING', reason: 'BAKONG_DEV_TOKEN is not set; cannot auto-detect payment.' };
+  }
+
+  const baseUrl = (config.BAKONG_API_URL || 'https://api-bakong.nbc.gov.kh').replace(/\/+$/, '');
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const resp = await fetch(`${baseUrl}/v1/check_transaction_by_md5`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ md5 }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    const json = await resp.json().catch(() => ({}));
+    // responseCode 0 + data => transaction found => paid
+    const paid = json?.responseCode === 0 && !!json?.data;
+    return {
+      paid,
+      status: paid ? 'PAID' : 'PENDING',
+      reason: paid ? null : json?.responseMessage || null,
+      data: paid
+        ? {
+            hash: json.data.hash || null,
+            fromAccountId: json.data.fromAccountId || null,
+            toAccountId: json.data.toAccountId || null,
+            currency: json.data.currency || null,
+            amount: json.data.amount ?? null,
+            description: json.data.description || null,
+            createdDateMs: json.data.createdDateMs || null,
+          }
+        : null,
+    };
+  } catch (err) {
+    logger.warn('[Bakong] checkPaymentByMd5 failed:', err.message);
+    return { paid: false, status: 'PENDING', reason: err.message };
+  }
+}
+
 function verifyWebhookSignature(rawBody, signature) {
   if (!config.BAKONG_WEBHOOK_SECRET) return true;
   const expected = crypto
@@ -431,6 +480,7 @@ module.exports = {
   generateIndividualKhqr,
   generateMerchantKhqr,
   createPaymentRequest,
+  checkPaymentByMd5,
   verifyWebhookSignature,
   DEFAULT_CURRENCY,
   DEFAULT_EXPIRY_MINUTES,
