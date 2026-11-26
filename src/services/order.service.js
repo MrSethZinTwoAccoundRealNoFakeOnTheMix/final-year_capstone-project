@@ -8,11 +8,9 @@ const bakongService = require('./bakong.service');
 const logger = require('../utils/logger');
 
 /**
- * Place a new order from customer webview.
- * Performs identity check, cart consolidation, price verification, soft stock check.
- * Stock is NOT decremented here — only at CONFIRMED status.
+ * Validate Messenger identity, consolidate cart items, and verify stock/prices in DB.
  */
-async function placeOrder({ psid, sig, items, customer_name, phone, address, note, payment_method }) {
+function validateAndPrepareCart({ psid, sig, items }) {
   // 1. Mandatory Identity Check
   const idCheck = identityService.verifyToken(psid, sig);
   if (!idCheck.ok) {
@@ -99,8 +97,43 @@ async function placeOrder({ psid, sig, items, customer_name, phone, address, not
     });
   }
 
-  // 5. Generate Order ID: ORD- + 6 digits (or fallback timestamp if collision)
-  const orderId = 'ORD-' + Date.now().toString().slice(-6);
+  return { totalAmount, orderItemsData };
+}
+
+/**
+ * Prepare a pay-first KHQR session without creating an order in DB yet.
+ * Order is only placed once Bakong confirms payment (or customer explicitly taps I've Paid).
+ */
+async function prepareKhqrSession({ psid, sig, items, customer_name }) {
+  const { totalAmount } = validateAndPrepareCart({ psid, sig, items });
+  const billNumber = 'ORD-' + Date.now().toString().slice(-6);
+  const payment = await bakongService.createPaymentRequest({
+    orderId: billNumber,
+    totalAmount,
+    customerName: customer_name,
+  });
+  logger.info(`[OrderService] Prepared pay-first KHQR session ${billNumber} ($${totalAmount}). Demo=${payment.demo}`);
+  return {
+    success: true,
+    billNumber,
+    total: totalAmount,
+    payment,
+  };
+}
+
+/**
+ * Place a new order from customer webview.
+ * Performs identity check, cart consolidation, price verification, soft stock check.
+ * Stock is NOT decremented here — only at CONFIRMED status (unless KHQR payment was already verified).
+ */
+async function placeOrder({ psid, sig, items, customer_name, phone, address, note, payment_method, order_id, payment_verified_md5 }) {
+  const { totalAmount, orderItemsData } = validateAndPrepareCart({ psid, sig, items });
+
+  // 5. Generate Order ID: ORD- + 6 digits (reuse billNumber from pay-first KHQR session if available)
+  const requestedId = typeof order_id === 'string' && /^ORD-\d{6}$/.test(order_id.trim()) ? order_id.trim() : null;
+  const orderId = (requestedId && !orderRepository.findById(requestedId))
+    ? requestedId
+    : 'ORD-' + Date.now().toString().slice(-6);
   const VALID_METHODS = ['COD', 'KHQR', 'VET'];
   const rawMethod = (payment_method || 'COD').toUpperCase();
   const paymentMethod = VALID_METHODS.includes(rawMethod)
@@ -114,7 +147,7 @@ async function placeOrder({ psid, sig, items, customer_name, phone, address, not
     if (cached) initialFbName = cached;
   }
 
-  const order = orderRepository.create({
+  let order = orderRepository.create({
     orderId,
     psid,
     totalAmount,
@@ -130,29 +163,49 @@ async function placeOrder({ psid, sig, items, customer_name, phone, address, not
   logger.info(`[OrderService] Order ${orderId} created in PENDING status (${paymentMethod}). Total: $${totalAmount}`);
 
   let payment = null;
+  let paymentVerified = false;
   if (paymentMethod === 'KHQR') {
-    try {
-      payment = await bakongService.createPaymentRequest({
-        orderId,
-        totalAmount,
-        customerName: customer_name,
-      });
-      logger.info(`[OrderService] Bakong payment generated for ${orderId}. Demo=${payment.demo}`);
-    } catch (err) {
-      logger.error(`[OrderService] Bakong payment generation failed for ${orderId}:`, err.message || err);
-      payment = {
-        enabled: false,
-        demo: true,
-        provider: 'BAKONG_DEMO',
-        orderId,
-        amount: totalAmount,
-        amountKHR: Math.round(totalAmount * 4100),
-        qrPayload: '',
-        qrCode: '',
-        status: 'PENDING',
-        paymentStatus: 'PENDING',
-        message: 'Payment request failed; order remains pending until a real Bakong credential is configured.',
-      };
+    if (payment_verified_md5) {
+      const verifyCheck = await bakongService.checkPaymentByMd5(payment_verified_md5);
+      if (verifyCheck && verifyCheck.paid) {
+        order = orderRepository.confirmOrder(orderId);
+        paymentVerified = true;
+        payment = {
+          enabled: true,
+          paid: true,
+          md5: payment_verified_md5,
+          status: 'CONFIRMED',
+          paymentStatus: 'PAID',
+          reference: (verifyCheck.data && verifyCheck.data.hash) || null,
+        };
+        logger.info(`[OrderService] KHQR payment verified for ${orderId} (md5=${payment_verified_md5}) — order confirmed.`);
+      }
+    }
+
+    if (!paymentVerified) {
+      try {
+        payment = await bakongService.createPaymentRequest({
+          orderId,
+          totalAmount,
+          customerName: customer_name,
+        });
+        logger.info(`[OrderService] Bakong payment generated for ${orderId}. Demo=${payment.demo}`);
+      } catch (err) {
+        logger.error(`[OrderService] Bakong payment generation failed for ${orderId}:`, err.message || err);
+        payment = {
+          enabled: false,
+          demo: true,
+          provider: 'BAKONG_DEMO',
+          orderId,
+          amount: totalAmount,
+          amountKHR: Math.round(totalAmount * 4100),
+          qrPayload: '',
+          qrCode: '',
+          status: 'PENDING',
+          paymentStatus: 'PENDING',
+          message: 'Payment request failed; order remains pending until a real Bakong credential is configured.',
+        };
+      }
     }
   }
 
@@ -170,8 +223,9 @@ async function placeOrder({ psid, sig, items, customer_name, phone, address, not
     success: true,
     orderId,
     total: totalAmount,
-    status: 'PENDING',
+    status: order.status,
     paymentMethod,
+    paymentVerified,
     payment,
   };
 }
@@ -345,6 +399,7 @@ function autoDeliverShippedOrders(daysThreshold = 7) {
 
 module.exports = {
   placeOrder,
+  prepareKhqrSession,
   confirmOrder,
   cancelOrder,
   shipOrder,

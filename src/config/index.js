@@ -59,4 +59,6 @@ module.exports = {
   BAKONG_DEV_TOKEN:      process.env.BAKONG_DEV_TOKEN || '',
   BAKONG_MERCHANT_ID:    process.env.BAKONG_MERCHANT_ID || '',
   BAKONG_ACQUIRING_BANK: process.env.BAKONG_ACQUIRING_BANK || '',
+  BAKONG_MOCK_PAID:      process.env.BAKONG_MOCK_PAID === 'true',
+  BAKONG_CHECK_CACHE_MS: parseInt(process.env.BAKONG_CHECK_CACHE_MS || '12000', 10),
 };

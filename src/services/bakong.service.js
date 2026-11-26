@@ -29,6 +29,11 @@ const DEFAULT_EXPIRY_MINUTES = 15;       // QR expires after 15 minutes
 const DEFAULT_MERCHANT_CITY = 'Phnom Penh';
 const DEFAULT_STORE_LABEL = 'Jomrous Jewelry';
 
+// In-memory cache for checkPaymentByMd5 to protect the 100/day Bakong API quota:
+// - Paid results are cached permanently (no need to re-query Bakong once paid)
+// - Unpaid results are cached for BAKONG_CHECK_CACHE_MS (default 12s)
+const md5CheckCache = new Map();
+
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function normalizeAmount(value) {
@@ -417,8 +422,41 @@ async function createPaymentRequest({ orderId, totalAmount, customerName }) {
  * { paid: false, status: 'PENDING', reason } so the customer UI keeps polling.
  */
 async function checkPaymentByMd5(md5) {
-  const token = (config.BAKONG_DEV_TOKEN || '').trim();
   if (!md5) return { paid: false, status: 'PENDING', reason: 'md5 is required.' };
+
+  // Local/staging test mode: simulate paid without hitting Bakong's 100/day API quota
+  if (config.BAKONG_MOCK_PAID) {
+    logger.info(`[Bakong] BAKONG_MOCK_PAID=true — returning simulated PAID for md5=${md5}`);
+    return {
+      paid: true,
+      status: 'PAID',
+      reason: null,
+      mock: true,
+      data: {
+        hash: `MOCK-${String(md5).slice(0, 12)}`,
+        fromAccountId: 'mock@bakong',
+        toAccountId: config.BAKONG_ACCOUNT_ID || 'merchant@bakong',
+        currency: 'USD',
+        amount: null,
+        description: 'Simulated test payment',
+        createdDateMs: Date.now(),
+      },
+    };
+  }
+
+  // Return cached result to avoid burning Bakong API quota on repeated/duplicate polls
+  const cacheMs = Number.isFinite(config.BAKONG_CHECK_CACHE_MS) ? config.BAKONG_CHECK_CACHE_MS : 12000;
+  const cached = md5CheckCache.get(md5);
+  if (cached) {
+    if (cached.result.paid) {
+      return cached.result;
+    }
+    if (Date.now() - cached.checkedAt < cacheMs) {
+      return cached.result;
+    }
+  }
+
+  const token = (config.BAKONG_DEV_TOKEN || '').trim();
   if (!token) {
     return { paid: false, status: 'PENDING', reason: 'BAKONG_DEV_TOKEN is not set; cannot auto-detect payment.' };
   }
@@ -435,10 +473,21 @@ async function checkPaymentByMd5(md5) {
     });
     clearTimeout(timer);
 
+    if (resp.status === 429) {
+      logger.warn('[Bakong] Rate limit (HTTP 429) hit on check_transaction_by_md5.');
+      const rateResult = {
+        paid: false,
+        status: 'PENDING',
+        reason: 'Bakong API daily/rate limit reached. Please wait or tap "I\'ve Paid — Notify Shop".',
+      };
+      md5CheckCache.set(md5, { result: rateResult, checkedAt: Date.now() });
+      return rateResult;
+    }
+
     const json = await resp.json().catch(() => ({}));
     // responseCode 0 + data => transaction found => paid
     const paid = json?.responseCode === 0 && !!json?.data;
-    return {
+    const result = {
       paid,
       status: paid ? 'PAID' : 'PENDING',
       reason: paid ? null : json?.responseMessage || null,
@@ -454,6 +503,8 @@ async function checkPaymentByMd5(md5) {
           }
         : null,
     };
+    md5CheckCache.set(md5, { result, checkedAt: Date.now() });
+    return result;
   } catch (err) {
     logger.warn('[Bakong] checkPaymentByMd5 failed:', err.message);
     return { paid: false, status: 'PENDING', reason: err.message };

@@ -555,15 +555,7 @@
           <p>1. Open <strong class="text-slate-900 dark:text-white">ABA / Wing / ACLEDA / Bakong</strong></p>
           <p>2. Choose <strong class="text-slate-900 dark:text-white">Scan QR</strong></p>
           <p>3. Amount appears automatically — confirm pay</p>
-<<<<<<< HEAD
-          <p>4. Wait a moment — <strong class="text-white">Payment Success</strong> appears automatically</p>
-=======
-<<<<<<< HEAD
-          <p>4. Tap <strong class="text-slate-900 dark:text-white">I've Paid</strong> below</p>
-=======
-          <p>4. Wait a moment — <strong class="text-white">Payment Success</strong> appears automatically</p>
->>>>>>> 54a38bb (done with scan khqr code if done show pop up with PaySuccess)
->>>>>>> temp-fix
+          <p>4. Wait a moment — <strong class="text-slate-900 dark:text-white">Payment Success</strong> appears automatically</p>
         </div>
 
         <div id="khqr-pay-status" class="hidden rounded-xl p-3 text-xs font-semibold text-left"></div>
@@ -651,13 +643,8 @@
   <div id="toast-container"
     class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-11/12 max-w-sm space-y-2"></div>
 
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
   <!-- Swiper Local JS Bundle (Self-hosted) -->
   <script src="/vendor/swiper/swiper-bundle.min.js"></script>
-=======
->>>>>>> temp-fix
   <!-- Payment Success popup (inlined) -->
   <script>
 /**
@@ -797,67 +784,6 @@
 })();
 
   </script>
-
-  <!-- KHQR auto payment-success hook (must load BEFORE webview.js) -->
-  <script>
-    (function () {
-      var origFetch = window.fetch;
-      var watching = null;
-
-      // Find { md5, orderId } anywhere inside an API reply (order created, QR generated, etc.)
-      function findQr(o, depth) {
-        if (!o || typeof o !== 'object' || depth > 4) return null;
-        if (typeof o.md5 === 'string' && o.md5 && (o.orderId || o.billNumber)) {
-          return { md5: o.md5, orderId: o.orderId || o.billNumber };
-        }
-        for (var k in o) {
-          var r = findQr(o[k], depth + 1);
-          if (r) return r;
-        }
-        return null;
-      }
-
-      function onPaid(d) {
-        // hide the "Scan to Pay" sheet, then show the success popup (auto-closes after 15s)
-        console.log('[PaySuccess] paid detected', d);
-        if (!window.JomrousPay) {
-          console.error('[PaySuccess] /payment-success.js did not load (JomrousPay is undefined)');
-          return;
-        }
-        var m = document.getElementById('khqr-pay-modal');
-        if (m) m.classList.add('hidden');
-        window.JomrousPay.showSuccess(d.receipt || { orderId: d.orderId });
-      }
-
-      window.fetch = function (input) {
-        var url = typeof input === 'string' ? input : (input && input.url) || '';
-        var p = origFetch.apply(this, arguments);
-        if (url.indexOf('/api/') === -1) return p;
-
-        p.then(function (res) {
-          return res.clone().json();
-        }).then(function (d) {
-          if (!d) return;
-          if (url.indexOf('/api/payments/check-status') !== -1) {
-            if (d.paid || d.status === 'PAID_DETECTED') onPaid(d);
-            return;
-          }
-          // a new KHQR appeared -> start auto-checking it every 3 seconds
-          var qr = findQr(d, 0);
-          if (qr && qr.md5 !== watching && window.JomrousPay) {
-            watching = qr.md5;
-            window.JomrousPay.watch({ md5: qr.md5, orderId: qr.orderId, onPaid: onPaid });
-          }
-        }).catch(function () {});
-
-        return p;
-      };
-    })();
-  </script>
-<<<<<<< HEAD
-=======
->>>>>>> 54a38bb (done with scan khqr code if done show pop up with PaySuccess)
->>>>>>> temp-fix
 
   <!-- JavaScript Client Logic -->
   <script src="/js/webview.js?v=1.6.0"></script>

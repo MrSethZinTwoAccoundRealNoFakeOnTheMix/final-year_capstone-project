@@ -1,6 +1,7 @@
 'use strict';
 
 const bakongService = require('../services/bakong.service');
+const orderService = require('../services/order.service');
 const orderRepository = require('../repositories/order.repository');
 const logger = require('../utils/logger');
 
@@ -166,6 +167,20 @@ async function checkStatus(req, res, next) {
 
     const check = await bakongService.checkPaymentByMd5(md5);
 
+    // Pre-order pay-first check (order not created yet — frontend will place order on paid: true)
+    if (!order) {
+      return res.json({
+        success: true,
+        paid: !!check.paid,
+        status: check.paid ? 'PAID_DETECTED' : check.status,
+        orderStatus: null,
+        orderId: null,
+        autoConfirmed: false,
+        reason: check.reason || null,
+        data: check.data || null,
+      });
+    }
+
     // Bakong reports paid — alert owner only; do NOT confirmOrder / decrement stock
     if (check.paid && order && order.status === 'PENDING' && order.payment_method === 'KHQR') {
       // Alert the owner only once per order (the client polls this endpoint).
@@ -281,8 +296,23 @@ async function customerPaidNotify(req, res, next) {
   }
 }
 
+/**
+ * POST /api/payments/khqr-session
+ * Validates cart & identity and generates a pay-first KHQR without placing an order yet.
+ */
+async function createKhqrSession(req, res, next) {
+  try {
+    const result = await orderService.prepareKhqrSession(req.body || {});
+    return res.json(result);
+  } catch (err) {
+    logger.error('[Payments] khqr-session error:', err.message);
+    next(err);
+  }
+}
+
 module.exports = {
   generateQr,
+  createKhqrSession,
   checkStatus,
   getOrderPayment,
   customerPaidNotify,
