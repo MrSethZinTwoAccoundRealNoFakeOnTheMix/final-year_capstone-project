@@ -9,7 +9,7 @@
 
   <!-- Meta Messenger Extensions JS SDK -->
   <script>
-    window.extAsyncInit = function() {
+    window.extAsyncInit = function () {
       window.isMessengerExtensionsReady = true;
       console.log('✅ [MessengerExtensions] JS SDK initialized successfully');
     };
@@ -119,16 +119,16 @@
     <div class="relative mb-3.5">
       <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
         </svg>
       </div>
-      <input type="text" id="customer-search-input"
-        placeholder="Search collection or style..."
-        autocomplete="off"
+      <input type="text" id="customer-search-input" placeholder="Search collection or style..." autocomplete="off"
         class="w-full pl-10 pr-9 py-2.5 bg-[#171829] border border-white/10 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#c9a84c] focus:ring-1 focus:ring-[#c9a84c] transition shadow-inner">
       <button id="search-clear-btn" type="button" onclick="window.clearCustomerSearch()"
         class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-white transition">
-        <span class="text-[11px] font-bold bg-white/10 w-4 h-4 rounded-full inline-flex items-center justify-center">✕</span>
+        <span
+          class="text-[11px] font-bold bg-white/10 w-4 h-4 rounded-full inline-flex items-center justify-center">✕</span>
       </button>
     </div>
 
@@ -141,6 +141,7 @@
         </button>
       </div>
     </div>
+
 
     <!-- Catalog Section Header -->
     <div class="flex items-center justify-between mb-3 px-1" id="catalog-header-bar">
@@ -169,8 +170,10 @@
     <div id="empty-state" class="hidden text-center py-16 px-4">
       <span class="text-5xl block mb-3">🔍</span>
       <h3 class="text-base font-bold text-white mb-1" id="empty-state-title">No jewelry found</h3>
-      <p class="text-xs text-slate-400" id="empty-state-desc">There are no items currently available in this category.</p>
-      <button type="button" onclick="window.resetCatalogView()" class="mt-4 px-4 py-2 rounded-xl text-xs font-bold btn-gold-outline inline-block">
+      <p class="text-xs text-slate-400" id="empty-state-desc">There are no items currently available in this category.
+      </p>
+      <button type="button" onclick="window.resetCatalogView()"
+        class="mt-4 px-4 py-2 rounded-xl text-xs font-bold btn-gold-outline inline-block">
         Explore All Pieces
       </button>
     </div>
@@ -318,7 +321,8 @@
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="block text-[11px] font-semibold text-slate-300" id="name-label">Your Full Name *</label>
-              <span id="cust-name-badge" class="hidden text-[10px] text-emerald-400 font-medium flex items-center space-x-1">
+              <span id="cust-name-badge"
+                class="hidden text-[10px] text-emerald-400 font-medium flex items-center space-x-1">
                 <span>✓</span> <span id="cust-name-badge-text">Auto-filled via Messenger</span>
               </span>
             </div>
@@ -459,7 +463,8 @@
           </div>
 
           <p class="text-[10px] text-slate-400 mt-2.5 leading-relaxed" id="khqr-note-text">
-            Pay via any Bakong-enabled app (ABA, Wing, ACLEDA). The shop owner manually confirms receipt before shipping!
+            Pay via any Bakong-enabled app (ABA, Wing, ACLEDA). The shop owner manually confirms receipt before
+            shipping!
           </p>
         </div>
 

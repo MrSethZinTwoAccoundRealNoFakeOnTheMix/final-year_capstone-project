@@ -1,6 +1,7 @@
 -- Migration: 012_add_import_price_to_order_items
 -- Adds import_price column to order_items to permanently record wholesale cost snapshot
 
+ALTER TABLE order_items ADD COLUMN variant_id TEXT DEFAULT NULL;
 ALTER TABLE order_items ADD COLUMN import_price REAL DEFAULT NULL;
 
 -- Backfill existing order items using product_variants and products tables
