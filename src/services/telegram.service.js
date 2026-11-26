@@ -212,6 +212,31 @@ if (!TELEGRAM_BOT_TOKEN) {
       try {
         const meta = await getOrderMeta(orderId);
 
+        logger.info(
+          `[Telegram] Button "${action}" tapped for ${orderId} — order ${meta.order ? `found (status=${meta.order.status})` : "NOT FOUND in database"}`,
+        );
+
+        // Stale button: the order no longer exists (DB reset / deleted). Clear the
+        // buttons so the owner is not left tapping something that can never work.
+        if (!meta.order) {
+          await bot
+            .answerCallbackQuery(query.id, {
+              text: `⚠️ Order ${orderId} no longer exists in the database (old or deleted test order).`,
+              show_alert: true,
+            })
+            .catch(() => {});
+          await bot
+            .editMessageReplyMarkup(
+              { inline_keyboard: [] },
+              {
+                chat_id: query.message.chat.id,
+                message_id: query.message.message_id,
+              },
+            )
+            .catch(() => {});
+          return;
+        }
+
         if (action === "tg_confirm") {
           const confirmedOrder = orderService.confirmOrder(orderId);
           await bot.answerCallbackQuery(query.id, {
@@ -498,7 +523,10 @@ if (!TELEGRAM_BOT_TOKEN) {
       } catch (err) {
         logger.error("[Telegram] Callback handler error:", err.message);
         await bot
-          .answerCallbackQuery(query.id, { text: `⚠️ Error: ${err.message}` })
+          .answerCallbackQuery(query.id, {
+            text: `⚠️ ${err.message}`,
+            show_alert: true, // popup the full reason (e.g. insufficient stock) instead of a vanishing toast
+          })
           .catch(() => {});
       }
     });
