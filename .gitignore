@@ -7,3 +7,5 @@ public/uploads/*
 shop.db
 shop.db-wal
 shop.db-shm
+*.md
+!README.md

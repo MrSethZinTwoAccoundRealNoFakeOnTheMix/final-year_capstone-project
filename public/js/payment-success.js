@@ -18,7 +18,7 @@
 
   var css =
     '#jp-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:99999;font-family:system-ui,sans-serif}' +
-    '#jp-card{background:#fff;border-radius:18px;width:min(92vw,360px);padding:26px 22px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:jp-pop .35s ease}' +
+    '#jp-card{background:#fff;color:#111827;border-radius:18px;width:min(92vw,360px);padding:26px 22px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:jp-pop .35s ease}' +
     '@keyframes jp-pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}' +
     '#jp-card h2{margin:12px 0 2px;font-size:22px;color:#16a34a}' +
     '#jp-card .jp-sub{color:#6b7280;font-size:13px;margin-bottom:14px}' +
@@ -29,7 +29,7 @@
     '.jp-receipt{border-top:2px dashed #e5e7eb;border-bottom:2px dashed #e5e7eb;padding:12px 0;margin:6px 0 12px;text-align:left;font-size:14px}' +
     '.jp-row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}' +
     '.jp-row span:first-child{color:#6b7280}' +
-    '.jp-row span:last-child{font-weight:600;text-align:right;word-break:break-all}' +
+    '.jp-row span:last-child{color:#111827;font-weight:600;text-align:right;word-break:break-all}' +
     '.jp-total span:last-child{color:#16a34a;font-size:17px}' +
     '#jp-bar{height:4px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-top:6px}' +
     '#jp-bar i{display:block;height:100%;width:100%;background:#16a34a;transition:width ' + SHOW_MS + 'ms linear}' +
@@ -47,14 +47,15 @@
 
   function close() {
     clearTimeout(autoClose);
+    shown = false;
     var el = document.getElementById('jp-overlay');
     if (el) el.remove();
   }
 
   function show(receipt) {
     if (shown) return;
-    shown = true;
     close();
+    shown = true;
 
     if (!document.getElementById('jp-style')) {
       var st = document.createElement('style');

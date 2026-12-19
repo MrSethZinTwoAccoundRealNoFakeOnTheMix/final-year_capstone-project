@@ -507,8 +507,7 @@
 
     toast.className = `p-3 rounded-2xl shadow-2xl border text-xs font-medium flex items-center justify-between transition-all transform duration-300 pointer-events-auto ${bgColors[type] || bgColors.info}`;
     toast.innerHTML = `
-      <div class="flex items-center space-x-2">
-        <span>${type === 'success' ? '✨' : type === 'error' ? '❌' : 'ℹ️'}</span>
+      <div class="flex items-center">
         <span>${message}</span>
       </div>
     `;
@@ -1501,7 +1500,7 @@
         updateCartUI();
         window.closeStyleModal();
         const summary = addedNames.length === 1
-          ? t('addedToBag', { name: `${product.name} (${addedNames[0]})` })
+          ? t('addedToBag', { name: product.name })
           : `Added ${addedNames.length} styles of ${product.name} to bag!`;
         showToast(summary, 'success');
       }
@@ -1676,30 +1675,30 @@
     } else {
       sheetCartEmpty.classList.add('hidden');
       sheetCartItems.innerHTML = cart.map((item) => `
-        <div class="cart-item-card flex items-center gap-2 p-2.5 rounded-xl bg-white/5 border border-white/5 w-full min-w-0 box-border overflow-hidden">
+        <div class="cart-item-card flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/5 w-full min-w-0 box-border overflow-hidden">
           <!-- Thumbnail -->
           <img src="${item.photo_url}" alt="${escapeHtml(item.name)}"
-            class="cart-item-thumb w-12 h-12 rounded-lg object-cover bg-slate-900 border border-white/10 flex-shrink-0"
+            class="cart-item-thumb w-12 h-12 rounded-lg object-cover bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 flex-shrink-0"
             onerror="this.onerror=null;this.src='${DEFAULT_IMAGE}'">
 
           <!-- Item info — strictly bounded -->
           <div class="cart-item-details min-w-0 flex-1 overflow-hidden">
-            <h5 class="text-xs font-bold text-white truncate leading-snug block">${escapeHtml(item.baseName || item.name)}</h5>
-            ${item.variantName ? `<span class="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#c9a84c]/20 text-[#f3d489] border border-[#c9a84c]/30 mt-0.5">✦ ${escapeHtml(item.variantName)}</span>` : ''}
-            <div class="text-[11px] text-[#e5c36a] font-semibold mt-0.5 truncate block">
-              ${formatUSD(item.price)} <span class="text-[10px] text-slate-400 font-normal">(${formatKHR(item.price)})</span>
+            <h5 class="text-xs font-bold text-slate-900 dark:text-white truncate leading-snug block">${escapeHtml(item.baseName || item.name)}</h5>
+            ${item.variantName ? `<span class="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#c9a84c]/15 dark:bg-[#c9a84c]/20 text-[#8a6614] dark:text-[#f3d489] border border-[#c9a84c]/30 mt-0.5">✦ ${escapeHtml(item.variantName)}</span>` : ''}
+            <div class="text-[11px] text-[#996e16] dark:text-[#e5c36a] font-semibold mt-0.5 truncate block">
+              ${formatUSD(item.price)} <span class="text-[10px] text-slate-500 dark:text-slate-400 font-normal">(${formatKHR(item.price)})</span>
             </div>
           </div>
 
           <!-- Qty stepper — permanently anchored to the right -->
-          <div class="cart-item-controls flex-shrink-0 ml-auto flex items-center gap-0.5 bg-black/40 rounded-lg p-1 border border-white/10">
+          <div class="cart-item-controls flex-shrink-0 ml-auto flex items-center gap-0.5 bg-slate-100 dark:bg-black/40 rounded-lg p-1 border border-slate-200 dark:border-white/10">
             <button type="button" onclick="window.updateItemQuantity('${item.itemKey || item.productId}', -1)"
-              class="w-6 h-6 rounded flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white bg-white/5 active:scale-95">
+              class="w-6 h-6 rounded flex items-center justify-center text-xs font-bold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-white dark:bg-white/5 active:scale-95">
               −
             </button>
-            <span class="w-6 text-center text-xs font-bold text-white">${item.quantity}</span>
+            <span class="w-6 text-center text-xs font-bold text-slate-900 dark:text-white">${item.quantity}</span>
             <button type="button" onclick="window.updateItemQuantity('${item.itemKey || item.productId}', 1)"
-              class="w-6 h-6 rounded flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white bg-white/5 active:scale-95">
+              class="w-6 h-6 rounded flex items-center justify-center text-xs font-bold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-white dark:bg-white/5 active:scale-95">
               +
             </button>
           </div>

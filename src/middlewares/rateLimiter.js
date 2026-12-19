@@ -70,7 +70,19 @@ const catalogRateLimiter = createRateLimiter({
   errorMessage: 'Too many requests. Please slow down.',
 });
 
+/**
+ * Rate limiter for payment QR generation & status polling:
+ * Allows up to 60 requests per 10 minutes per IP so polling does not consume order quota.
+ */
+const paymentCheckRateLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000, // 10 minutes
+  maxRequests: 60,
+  getKey: (req) => `payment:ip:${req.ip}`,
+  errorMessage: 'Too many payment status checks. Please wait a moment.',
+});
+
 module.exports = {
   orderRateLimiter,
   catalogRateLimiter,
+  paymentCheckRateLimiter,
 };
